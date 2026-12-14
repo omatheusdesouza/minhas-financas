@@ -4,6 +4,8 @@ import { Sheet } from './Sheet'
 import {
   askQuestion,
   compressPhoto,
+  enablePush,
+  pushState,
   deleteQuestion,
   listQuestions,
   type AssistantQuestion,
@@ -94,9 +96,8 @@ export function AskClaude() {
   const [photo, setPhoto] = useState<QuestionPhoto | null>(null)
   const [photoName, setPhotoName] = useState('')
   const [toast, setToast] = useState<string | null>(null)
-  const [notifyPerm, setNotifyPerm] = useState<string>(
-    typeof Notification !== 'undefined' ? Notification.permission : 'unsupported',
-  )
+  const [notifyPerm, setNotifyPerm] = useState<string>('default')
+  useEffect(() => { void pushState().then(setNotifyPerm).catch(() => {}) }, [])
   const fileRef = useRef<HTMLInputElement>(null)
   const prevStatusRef = useRef<Map<string, string>>(new Map())
   const toastTimerRef = useRef<number | undefined>(undefined)
@@ -216,12 +217,17 @@ export function AskClaude() {
   }
 
   const enableNotifications = async () => {
-    if (typeof Notification === 'undefined') return
     try {
-      const perm = await Notification.requestPermission()
-      setNotifyPerm(perm)
-      if (perm === 'granted') showToast('Notificações ativadas. Avisarei quando responder.')
-    } catch { /* mantém toast + selo */ }
+      const state = await enablePush()
+      setNotifyPerm(state)
+      if (state === 'subscribed') {
+        showToast('Notificação ativada neste aparelho, mesmo com o app fechado.')
+      } else if (state === 'unsupported') {
+        setError('Este aparelho não suporta push aqui. No iPhone, abra pelo app instalado na tela de início.')
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Não consegui ativar a notificação.')
+    }
   }
 
   const send = async () => {
@@ -323,11 +329,22 @@ export function AskClaude() {
             </button>
           )}
 
-          {notifyPerm === 'default' && (
+          {(notifyPerm === 'default' || notifyPerm === 'granted') && (
             <button type="button" className="btn ghost block"
               onClick={() => void enableNotifications()}>
               Ativar notificação quando o Muse responder
             </button>
+          )}
+          {notifyPerm === 'subscribed' && (
+            <p className="muted">
+              Notificação ativa neste aparelho: aviso mesmo com o app fechado.
+            </p>
+          )}
+          {notifyPerm === 'unsupported' && (
+            <p className="muted">
+              Push não disponível aqui. No iPhone, abra pelo app instalado na
+              tela de início; dentro do app o aviso e o selo continuam valendo.
+            </p>
           )}
           {notifyPerm === 'denied' && (
             <p className="muted">
