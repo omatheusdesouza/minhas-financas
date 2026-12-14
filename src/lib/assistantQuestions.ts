@@ -40,9 +40,6 @@ function supabase(): SupabaseClient {
   return client
 }
 
-const COLUMNS = 'id, question, photo_data, photo_mime, context, status, answer, created_at, answered_at'
-// Polling do selo (painel fechado) não baixa as fotos de novo.
-const COLUMNS_LIGHT = 'id, question, photo_mime, context, status, answer, created_at, answered_at'
 
 export async function listQuestions(limit = 50, withPhoto = true): Promise<AssistantQuestion[]> {
   const { data, error } = await supabase()
@@ -51,7 +48,7 @@ export async function listQuestions(limit = 50, withPhoto = true): Promise<Assis
     .order('created_at', { ascending: false })
     .limit(limit)
   if (error) throw new Error(error.message)
-  return (data ?? []).map((row) => ({ photo_data: null, ...row })) as AssistantQuestion[]
+  return ((data ?? []) as unknown as Array<Partial<AssistantQuestion>>).map((row) => ({ photo_data: null, ...row })) as AssistantQuestion[]
 }
 
 export interface QuestionPhoto {
@@ -77,7 +74,7 @@ export async function askQuestion(
     .select('id, question, photo_data, photo_mime, context, status, answer, created_at, answered_at')
     .single()
   if (error) throw new Error(error.message)
-  return data as AssistantQuestion
+  return data as unknown as AssistantQuestion
 }
 
 export async function deleteQuestion(id: string): Promise<void> {
