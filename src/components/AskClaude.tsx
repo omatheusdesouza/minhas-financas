@@ -3,9 +3,11 @@ import { Icon } from './Icon'
 import { Sheet } from './Sheet'
 import {
   askQuestion,
+  compressPhoto,
   deleteQuestion,
   listQuestions,
   type AssistantQuestion,
+  type QuestionPhoto,
 } from '../lib/assistantQuestions'
 
 /**
@@ -40,6 +42,7 @@ function MuseLogo() {
 }
 
 const SEEN_KEY = 'fynvault-ask-claude-seen'
+const NOTIFIED_KEY = 'fynvault-ask-claude-notified'
 const POLL_OPEN_MS = 30_000
 const POLL_CLOSED_MS = 60_000
 
@@ -59,6 +62,20 @@ function markSeen() {
   }
 }
 
+function notifiedIds(): Set<string> {
+  try {
+    return new Set(JSON.parse(localStorage.getItem(NOTIFIED_KEY) ?? '[]') as string[])
+  } catch {
+    return new Set()
+  }
+}
+
+function rememberNotified(ids: Set<string>) {
+  try {
+    localStorage.setItem(NOTIFIED_KEY, JSON.stringify([...ids].slice(-100)))
+  } catch { /* sem localStorage: pode repetir, sem quebrar */ }
+}
+
 function when(iso: string): string {
   const d = new Date(iso)
   return d.toLocaleString('pt-BR', {
@@ -74,20 +91,54 @@ export function AskClaude() {
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [unseen, setUnseen] = useState(0)
+  const [photo, setPhoto] = useState<QuestionPhoto | null>(null)
+  const [photoName, setPhotoName] = useState('')
+  const [toast, setToast] = useState<string | null>(null)
+  const [notifyPerm, setNotifyPerm] = useState<string>(
+    typeof Notification !== 'undefined' ? Notification.permission : 'unsupported',
+  )
+  const fileRef = useRef<HTMLInputElement>(null)
+  const firstLoadRef = useRef(true)
   const openRef = useRef(open)
   openRef.current = open
 
   const refresh = useCallback(async () => {
     try {
-      const rows = await listQuestions()
-      setItems(rows)
+      const rows = await listQuestions(50, openRef.current)
+      if (openRef.current) {
+        setItems(rows)
+      } else {
+        // Painel fechado: mantém fotos já carregadas, só atualiza status/selo.
+        setItems((prev) => {
+          const byId = new Map(prev.map((q) => [q.id, q]))
+          return rows.map((q) => ({ ...q, photo_data: q.photo_data ?? byId.get(q.id)?.photo_data ?? null }))
+        })
+      }
       setError(null)
       const seen = seenAt()
-      setUnseen(
-        rows.filter(
-          (q) => q.status === 'answered' && q.answered_at && Date.parse(q.answered_at) > seen,
-        ).length,
+      const fresh = rows.filter(
+        (q) => q.status === 'answered' && q.answered_at && Date.parse(q.answered_at) > seen,
       )
+      setUnseen(fresh.length)
+      // Notifica uma vez por resposta nova (não na primeira carga).
+      const notified = notifiedIds()
+      const toNotify = fresh.filter((q) => !notified.has(q.id))
+      if (toNotify.length > 0) {
+        toNotify.forEach((q) => notified.add(q.id))
+        rememberNotified(notified)
+        if (!firstLoadRef.current) {
+          const body = toNotify[0].answer?.slice(0, 140) || 'O Muse respondeu sua pergunta.'
+          setToast('Resposta do Muse: ' + body)
+          window.setTimeout(() => setToast(null), 8000)
+          if (typeof Notification !== 'undefined' && Notification.permission === 'granted'
+              && document.visibilityState !== 'visible') {
+            try {
+              new Notification('Muse respondeu no Fynvault', { body, tag: 'ask-claude' })
+            } catch { /* toast + selo cobrem */ }
+          }
+        }
+      }
+      firstLoadRef.current = false
     } catch (e) {
       // Sem internet ou migration 0014 ainda não rodada: não trava o app.
       if (openRef.current) {
@@ -118,14 +169,34 @@ export function AskClaude() {
     setUnseen(0)
   }
 
+  const pickPhoto = async (file: File | undefined) => {
+    if (!file) return
+    setError(null)
+    try {
+      setPhoto(await compressPhoto(file))
+      setPhotoName(file.name)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Não consegui preparar a foto.')
+    }
+  }
+
+  const enableNotifications = async () => {
+    if (typeof Notification === 'undefined') return
+    try {
+      setNotifyPerm(await Notification.requestPermission())
+    } catch { /* mantém toast + selo */ }
+  }
+
   const send = async () => {
-    if (!text.trim() || sending) return
+    if ((!text.trim() && !photo) || sending) return
     setSending(true)
     setError(null)
     try {
-      const q = await askQuestion(text)
+      const q = await askQuestion(text, photo)
       setItems((prev) => [q, ...prev])
       setText('')
+      setPhoto(null)
+      setPhotoName('')
     } catch (e) {
       setError(
         e instanceof Error
@@ -159,6 +230,12 @@ export function AskClaude() {
         {unseen > 0 && <span className="ask-claude-badge">{unseen}</span>}
       </button>
 
+      {toast && !open && (
+        <button type="button" className="ask-claude-toast" onClick={openPanel}>
+          {toast}
+        </button>
+      )}
+
       {open && (
         <Sheet title="Perguntar ao Muse" onClose={() => setOpen(false)}>
           <div className="field">
@@ -175,14 +252,52 @@ export function AskClaude() {
             />
             <span className="field-hint">
               O Muse responde por aqui, sem custo. Não é instantâneo: a resposta
-              aparece neste painel quando ele verificar.
+              aparece neste painel quando ele verificar. Pode anexar foto de
+              comprovante, recibo ou print de Pix que ele analisa e lança a compra.
             </span>
           </div>
+
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            hidden
+            onChange={(e) => { void pickPhoto(e.target.files?.[0]); e.target.value = '' }}
+          />
+          {photo ? (
+            <div className="ask-claude-photo-preview">
+              <img src={`data:${photo.mime};base64,${photo.data}`} alt="Foto anexada" />
+              <span className="muted">{photoName || 'Foto anexada'}</span>
+              <button type="button" className="btn ghost small"
+                onClick={() => { setPhoto(null); setPhotoName('') }}>
+                <Icon name="close" size={16} /> Tirar
+              </button>
+            </div>
+          ) : (
+            <button type="button" className="btn ghost block"
+              onClick={() => fileRef.current?.click()}>
+              Anexar foto (comprovante, recibo, Pix)
+            </button>
+          )}
+
+          {notifyPerm === 'default' && (
+            <button type="button" className="btn ghost block"
+              onClick={() => void enableNotifications()}>
+              Ativar notificação quando o Muse responder
+            </button>
+          )}
+          {notifyPerm === 'denied' && (
+            <p className="muted">
+              Notificação do aparelho bloqueada. Você ainda vê o aviso aqui no
+              app e o selo no botão quando a resposta chegar.
+            </p>
+          )}
 
           <button
             type="button"
             className="btn primary block"
-            disabled={!text.trim() || sending}
+            disabled={(!text.trim() && !photo) || sending}
             onClick={() => void send()}
           >
             {sending ? 'Enviando…' : 'Enviar pergunta'}
@@ -201,6 +316,14 @@ export function AskClaude() {
                 <span className="muted">{when(q.created_at)}</span>
               </div>
               <p className="ask-claude-question">{q.question}</p>
+              {q.photo_data && (
+                <img
+                  className="ask-claude-photo"
+                  src={`data:${q.photo_mime || 'image/jpeg'};base64,${q.photo_data}`}
+                  alt="Foto enviada"
+                  loading="lazy"
+                />
+              )}
               {q.status === 'answered' && q.answer ? (
                 <p className="ask-claude-answer">{q.answer}</p>
               ) : (
