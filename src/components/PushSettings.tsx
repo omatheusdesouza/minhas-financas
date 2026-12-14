@@ -18,7 +18,7 @@ const TYPES: Array<[keyof PushPrefs, string]> = [
 export function PushSettings() {
   const { toast } = useApp()
   const [prefs, setPrefs] = useState<PushPrefs>(DEFAULT_PUSH_PREFS)
-  const [loaded, setLoaded] = useState(false)
+  const [, setLoaded] = useState(false)
   const [state, setState] = useState<PushState | null>(null)
 
   useEffect(() => {
