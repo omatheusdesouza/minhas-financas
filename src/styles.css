@@ -1419,3 +1419,19 @@ button.prio { cursor: pointer; font-family: inherit; }
   .ask-claude-fab { bottom: 24px; }
   .toasts { bottom: 24px; }
 }
+
+/* Foto + notificação no Perguntar ao Muse (0015). */
+.ask-claude-photo-preview { display: flex; align-items: center; gap: 10px; margin: 8px 0; }
+.ask-claude-photo-preview img { width: 56px; height: 56px; object-fit: cover; border-radius: 12px; border: 1px solid var(--line); }
+.ask-claude-photo { width: 100%; max-height: 320px; object-fit: contain; border-radius: 14px; border: 1px solid var(--line); }
+.ask-claude-toast {
+  position: fixed; left: 16px; right: 16px;
+  bottom: calc(var(--tabbar) + var(--safe-bottom) + 84px);
+  z-index: 31; padding: 14px 16px; border-radius: 18px; text-align: left;
+  border: 1px solid color-mix(in srgb, #fff 55%, var(--line));
+  background: color-mix(in srgb, var(--surface) 72%, transparent);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  backdrop-filter: blur(22px) saturate(180%);
+  color: var(--text); box-shadow: var(--shadow); font-weight: 600;
+}
+@media (min-width: 1024px) { .ask-claude-toast { left: auto; max-width: 420px; bottom: 96px; } }
