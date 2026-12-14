@@ -3,7 +3,7 @@
 self.addEventListener('push', (event) => {
   let data = {}
   try { data = event.data ? event.data.json() : {} } catch { data = {} }
-  const title = data.title || 'Muse respondeu no Fynvault'
+  const title = data.title || 'Muse respondeu'
   const options = {
     body: data.body || 'Toque para ver a resposta.',
     icon: 'brand/icon-192.png',

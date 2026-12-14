@@ -112,7 +112,7 @@ export function AskClaude() {
 
   const notifySystem = useCallback((body: string) => {
     if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return
-    const title = 'Muse respondeu no Fynvault'
+    const title = 'Muse respondeu'
     // iPhone/PWA exige service worker; desktop aceita Notification direto.
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.ready
