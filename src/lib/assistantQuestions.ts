@@ -27,7 +27,7 @@ export interface AssistantQuestion {
 
 let client: SupabaseClient | null = null
 
-function supabase(): SupabaseClient {
+export function supabaseClient(): SupabaseClient {
   if (client) return client
   const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
   const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
@@ -42,7 +42,7 @@ function supabase(): SupabaseClient {
 
 
 export async function listQuestions(limit = 50, withPhoto = true): Promise<AssistantQuestion[]> {
-  const { data, error } = await supabase()
+  const { data, error } = await supabaseClient()
     .from('assistant_questions')
     .select(withPhoto ? 'id, question, photo_data, photo_mime, context, status, answer, created_at, answered_at' : 'id, question, photo_mime, context, status, answer, created_at, answered_at')
     .order('created_at', { ascending: false })
@@ -63,7 +63,7 @@ export async function askQuestion(
   const text = question.trim() ||
     (photo ? 'Analise esta foto e adicione a compra no app.' : '')
   if (!text) throw new Error('Escreva a pergunta ou anexe uma foto.')
-  const { data, error } = await supabase()
+  const { data, error } = await supabaseClient()
     .from('assistant_questions')
     .insert({
       question: text,
@@ -78,7 +78,7 @@ export async function askQuestion(
 }
 
 export async function deleteQuestion(id: string): Promise<void> {
-  const { error } = await supabase().from('assistant_questions').delete().eq('id', id)
+  const { error } = await supabaseClient().from('assistant_questions').delete().eq('id', id)
   if (error) throw new Error(error.message)
 }
 
@@ -160,7 +160,7 @@ export async function enablePush(): Promise<PushState> {
   if (!json.endpoint || !json.keys?.p256dh || !json.keys?.auth) {
     throw new Error('O aparelho não gerou a assinatura de notificação.')
   }
-  const { error } = await supabase().from('push_subscriptions').upsert(
+  const { error } = await supabaseClient().from('push_subscriptions').upsert(
     {
       endpoint: json.endpoint,
       p256dh: json.keys.p256dh,
