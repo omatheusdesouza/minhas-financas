@@ -1,6 +1,7 @@
 import { App as CapApp } from '@capacitor/app'
 import { Fragment, lazy, Suspense, useEffect, useState } from 'react'
 import { HashRouter, Link, Navigate, Route, Routes, useNavigate } from 'react-router-dom'
+import { AskClaude } from './components/AskClaude'
 import { Icon } from './components/Icon'
 import { TermsGate } from './components/Legal'
 import { PaySheet } from './components/PaySheet'
@@ -149,6 +150,7 @@ function Shell() {
         ))}
       </nav>
 
+      <AskClaude />
       {help && <ShortcutsSheet items={shortcuts} onClose={() => setHelp(false)} />}
       {payTarget && <PaySheet key={payTarget.id} tx={payTarget} onClose={closePay} />}
       {editor && <TxEditor key={editor.tx?.id ?? 'new'} initial={editor.tx} initialMode={editor.mode} onClose={closeEditor} />}
