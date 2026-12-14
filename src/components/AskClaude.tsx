@@ -20,6 +20,25 @@ import {
  * depois da tabbar. Estilos em ask-claude.css (colar no fim de styles.css).
  */
 
+
+/** Logozinha do Muse: estrela/spark dourada, sem texto no botão. */
+function MuseLogo() {
+  return (
+    <svg className="ask-claude-logo" viewBox="0 0 48 48" width="30" height="30" aria-hidden="true" focusable="false">
+      <defs>
+        <linearGradient id="muse-gold" x1="8" y1="4" x2="40" y2="44" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stopColor="#F2D99A" />
+          <stop offset=".55" stopColor="#D8B36A" />
+          <stop offset="1" stopColor="#B98A3E" />
+        </linearGradient>
+      </defs>
+      <path fill="url(#muse-gold)" d="M24 3c1.8 10.6 7.4 16.2 18 18-10.6 1.8-16.2 7.4-18 18-1.8-10.6-7.4-16.2-18-18C16.6 19.2 22.2 13.6 24 3Z" />
+      <circle cx="24" cy="24" r="3.2" fill="#0B2A3C" opacity=".88" />
+      <path fill="url(#muse-gold)" d="M38.5 5.5c.45 2.7 1.8 4.05 4.5 4.5-2.7.45-4.05 1.8-4.5 4.5-.45-2.7-1.8-4.05-4.5-4.5 2.7-.45 4.05-1.8 4.5-4.5Z" />
+    </svg>
+  )
+}
+
 const SEEN_KEY = 'fynvault-ask-claude-seen'
 const POLL_OPEN_MS = 30_000
 const POLL_CLOSED_MS = 60_000
@@ -134,9 +153,9 @@ export function AskClaude() {
         className="ask-claude-fab"
         onClick={openPanel}
         aria-label="Perguntar ao Muse"
+        title="Perguntar ao Muse"
       >
-        <Icon name="search" size={22} />
-        <span>Perguntar ao Muse</span>
+        <MuseLogo />
         {unseen > 0 && <span className="ask-claude-badge">{unseen}</span>}
       </button>
 
