@@ -69,6 +69,8 @@ export default defineConfig(({ mode }) => {
           ],
         },
         workbox: {
+          // Handler de Web Push (public/push-sw.js): aviso com o app fechado
+          importScripts: ['push-sw.js'],
           // Guarda o app inteiro no aparelho para abrir sem internet (os dados já ficam no IndexedDB)
           globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
