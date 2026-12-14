@@ -113,3 +113,63 @@ export async function compressPhoto(file: File): Promise<QuestionPhoto> {
   }
   throw new Error('Foto grande demais.')
 }
+
+// ---------------------------------------------------------------------------
+// Web Push (migration 0016): notificação com o app fechado.
+// A chave abaixo é a PÚBLICA do par VAPID; a privada fica só com o Muse,
+// fora do repositório. Assinar exige o app instalado (iPhone) e permissão.
+// ---------------------------------------------------------------------------
+export const VAPID_PUBLIC_KEY =
+  'BG37HTTvNB-GEvsqftHv-KESS0vHZXZEk7CRa2c0fBNNOP3TEW-AfDAIhtsw-8yh1vc-Z-NwTHe3yg5Q9pJ9ZPM'
+
+function urlBase64ToUint8Array(base64: string): Uint8Array {
+  const padding = '='.repeat((4 - (base64.length % 4)) % 4)
+  const raw = atob((base64 + padding).replace(/-/g, '+').replace(/_/g, '/'))
+  return Uint8Array.from(raw, (c) => c.charCodeAt(0))
+}
+
+export type PushState = 'unsupported' | 'default' | 'granted' | 'denied' | 'subscribed'
+
+export async function pushState(): Promise<PushState> {
+  if (typeof Notification === 'undefined' || !('serviceWorker' in navigator) || !('PushManager' in window)) {
+    return 'unsupported'
+  }
+  if (Notification.permission !== 'granted') return Notification.permission
+  try {
+    const reg = await navigator.serviceWorker.ready
+    return (await reg.pushManager.getSubscription()) ? 'subscribed' : 'granted'
+  } catch {
+    return 'granted'
+  }
+}
+
+/** Pede permissão, assina o push deste aparelho e salva a assinatura. */
+export async function enablePush(): Promise<PushState> {
+  if (typeof Notification === 'undefined' || !('serviceWorker' in navigator) || !('PushManager' in window)) {
+    return 'unsupported'
+  }
+  const perm = await Notification.requestPermission()
+  if (perm !== 'granted') return perm
+  const reg = await navigator.serviceWorker.ready
+  const sub = (await reg.pushManager.getSubscription())
+    ?? await reg.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY) as BufferSource,
+    })
+  const json = sub.toJSON()
+  if (!json.endpoint || !json.keys?.p256dh || !json.keys?.auth) {
+    throw new Error('O aparelho não gerou a assinatura de notificação.')
+  }
+  const { error } = await supabase().from('push_subscriptions').upsert(
+    {
+      endpoint: json.endpoint,
+      p256dh: json.keys.p256dh,
+      auth: json.keys.auth,
+      user_agent: navigator.userAgent.slice(0, 500),
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: 'endpoint' },
+  )
+  if (error) throw new Error(error.message)
+  return 'subscribed'
+}
