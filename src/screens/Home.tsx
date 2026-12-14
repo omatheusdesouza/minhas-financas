@@ -8,6 +8,7 @@ import { CashCard } from '../components/Cash'
 import { PayFirstCard } from '../components/PaymentPlan'
 import { ReservesCard } from './Reserves'
 import { Icon } from '../components/Icon'
+import { EyeToggle } from '../components/EyeToggle'
 import { PeriodPicker, initialPeriod } from '../components/PeriodPicker'
 import { PermissionHelp, useReminderPermission } from '../components/Reminders'
 import { SpaceSwitcher } from '../components/SpaceSwitcher'
@@ -292,6 +293,7 @@ export function Home() {
           <h1 className="hello">{profile?.display_name}</h1>
           <SpaceSwitcher />
         </div>
+        <EyeToggle />
         <Link to="/ajustes" className="icon-btn settings-link" aria-label="Ajustes"><Icon name="gear" /></Link>
       </header>
 
