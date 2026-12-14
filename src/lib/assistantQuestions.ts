@@ -47,11 +47,11 @@ const COLUMNS_LIGHT = 'id, question, photo_mime, context, status, answer, create
 export async function listQuestions(limit = 50, withPhoto = true): Promise<AssistantQuestion[]> {
   const { data, error } = await supabase()
     .from('assistant_questions')
-    .select(withPhoto ? COLUMNS : COLUMNS_LIGHT)
+    .select(withPhoto ? 'id, question, photo_data, photo_mime, context, status, answer, created_at, answered_at' : 'id, question, photo_mime, context, status, answer, created_at, answered_at')
     .order('created_at', { ascending: false })
     .limit(limit)
   if (error) throw new Error(error.message)
-  return (data ?? []) as AssistantQuestion[]
+  return (data ?? []).map((row) => ({ photo_data: null, ...row })) as AssistantQuestion[]
 }
 
 export interface QuestionPhoto {
@@ -74,7 +74,7 @@ export async function askQuestion(
       photo_data: photo?.data ?? null,
       photo_mime: photo?.mime ?? null,
     })
-    .select(COLUMNS)
+    .select('id, question, photo_data, photo_mime, context, status, answer, created_at, answered_at')
     .single()
   if (error) throw new Error(error.message)
   return data as AssistantQuestion
