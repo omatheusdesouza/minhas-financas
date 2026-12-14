@@ -1427,7 +1427,7 @@ button.prio { cursor: pointer; font-family: inherit; }
 .ask-claude-toast {
   position: fixed; left: 16px; right: 16px;
   bottom: calc(var(--tabbar) + var(--safe-bottom) + 84px);
-  z-index: 31; padding: 14px 16px; border-radius: 18px; text-align: left;
+  z-index: 80; padding: 14px 16px; border-radius: 18px; text-align: left;
   border: 1px solid color-mix(in srgb, #fff 55%, var(--line));
   background: color-mix(in srgb, var(--surface) 72%, transparent);
   -webkit-backdrop-filter: blur(22px) saturate(180%);
