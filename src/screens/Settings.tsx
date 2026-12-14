@@ -8,6 +8,7 @@ import { ProfileForm, draftFrom, nameError, saveProfileDraft } from '../componen
 import { PaymentMethodSheet } from '../components/PaymentMethodSheet'
 import { PrivacySettings } from '../components/PrivacySettings'
 import { ReminderSettings } from '../components/Reminders'
+import { PushSettings } from '../components/PushSettings'
 import { SecuritySettings } from '../components/SecuritySettings'
 import { SyncSettings } from '../components/SyncBadge'
 import { useLock } from '../lockContext'
@@ -63,6 +64,8 @@ export function Settings() {
         <SyncSettings />
 
         <ReminderSettings />
+
+        <PushSettings />
 
         <SecuritySettings />
 
