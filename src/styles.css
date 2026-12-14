@@ -1436,15 +1436,26 @@ button.prio { cursor: pointer; font-family: inherit; }
 }
 @media (min-width: 1024px) { .ask-claude-toast { left: auto; max-width: 420px; bottom: 96px; } }
 
-/* Olho de privacidade: cápsula de vidro no topo, coerente com a barra liquid glass */
+/* Olho de privacidade: ao lado da engrenagem no cabeçalho, vidro liquid glass */
 .eye-toggle {
-  position: fixed; top: calc(env(safe-area-inset-top, 0px) + 12px); right: 14px; z-index: 55;
-  width: 44px; height: 44px; border-radius: 999px; display: grid; place-items: center;
-  color: var(--text); cursor: pointer;
-  background: color-mix(in srgb, var(--surface) 55%, transparent);
+  width: 40px; height: 40px; flex-shrink: 0; border-radius: 12px; display: grid; place-items: center;
+  color: var(--text); cursor: pointer; padding: 0;
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.28), rgba(255,255,255,0) 55%),
+    color-mix(in srgb, var(--surface) 55%, transparent);
   border: 1px solid color-mix(in srgb, var(--text) 14%, transparent);
-  box-shadow: 0 8px 24px rgba(0,0,0,.18), inset 0 1px 0 rgba(255,255,255,.35);
+  box-shadow: 0 8px 24px rgba(0,0,0,.14), inset 0 1px 0 rgba(255,255,255,.4);
   backdrop-filter: blur(18px) saturate(1.6); -webkit-backdrop-filter: blur(18px) saturate(1.6);
+  transition: transform .15s var(--ease-out, ease);
 }
-.eye-toggle:active { transform: scale(.96); }
-@supports not (backdrop-filter: blur(1px)) { .eye-toggle { background: var(--surface); } }
+.eye-toggle:active { transform: scale(.94); }
+:root[data-theme="dark"] .eye-toggle {
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.16), rgba(255,255,255,0) 55%),
+    color-mix(in srgb, var(--surface) 46%, transparent);
+  border-color: rgba(255,255,255,.16);
+  box-shadow: 0 8px 24px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.22);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .eye-toggle { background: var(--surface); }
+}
