@@ -43,8 +43,8 @@ function MuseLogo() {
 
 const SEEN_KEY = 'fynvault-ask-claude-seen'
 const NOTIFIED_KEY = 'fynvault-ask-claude-notified'
-const POLL_OPEN_MS = 30_000
-const POLL_CLOSED_MS = 60_000
+const POLL_OPEN_MS = 15_000
+const POLL_CLOSED_MS = 30_000
 
 function seenAt(): number {
   try {
@@ -54,9 +54,9 @@ function seenAt(): number {
   }
 }
 
-function markSeen() {
+function markSeen(ts: number = Date.now()) {
   try {
-    localStorage.setItem(SEEN_KEY, String(Date.now()))
+    localStorage.setItem(SEEN_KEY, String(ts))
   } catch {
     // aparelho sem localStorage: o selo só não persiste, sem quebrar nada
   }
@@ -98,9 +98,29 @@ export function AskClaude() {
     typeof Notification !== 'undefined' ? Notification.permission : 'unsupported',
   )
   const fileRef = useRef<HTMLInputElement>(null)
-  const firstLoadRef = useRef(true)
+  const prevStatusRef = useRef<Map<string, string>>(new Map())
+  const toastTimerRef = useRef<number | undefined>(undefined)
   const openRef = useRef(open)
   openRef.current = open
+
+  const showToast = useCallback((body: string) => {
+    setToast(body)
+    window.clearTimeout(toastTimerRef.current)
+    toastTimerRef.current = window.setTimeout(() => setToast(null), 10_000)
+  }, [])
+
+  const notifySystem = useCallback((body: string) => {
+    if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return
+    const title = 'Muse respondeu no Fynvault'
+    // iPhone/PWA exige service worker; desktop aceita Notification direto.
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.ready
+        .then((reg) => reg.showNotification(title, { body, tag: 'ask-claude' }))
+        .catch(() => { try { new Notification(title, { body, tag: 'ask-claude' }) } catch { /* toast cobre */ } })
+    } else {
+      try { new Notification(title, { body, tag: 'ask-claude' }) } catch { /* toast cobre */ }
+    }
+  }, [])
 
   const refresh = useCallback(async () => {
     try {
@@ -116,42 +136,56 @@ export function AskClaude() {
       }
       setError(null)
       const seen = seenAt()
-      const fresh = rows.filter(
-        (q) => q.status === 'answered' && q.answered_at && Date.parse(q.answered_at) > seen,
-      )
-      setUnseen(fresh.length)
-      // Notifica uma vez por resposta nova (não na primeira carga).
+      const answered = rows.filter((q) => q.status === 'answered' && q.answered_at)
+      const fresh = answered.filter((q) => Date.parse(q.answered_at as string) > seen)
+      // Resposta nova = virou respondida desde a última leitura OU chegou
+      // depois da última vez que o painel foi visto e ainda não foi avisada.
+      // Assim avisa mesmo na primeira carga após reabrir o app, sem avisar
+      // respostas antigas já vistas.
       const notified = notifiedIds()
-      const toNotify = fresh.filter((q) => !notified.has(q.id))
-      if (toNotify.length > 0) {
-        toNotify.forEach((q) => notified.add(q.id))
+      const candidates = answered
+        .filter((q) => !notified.has(q.id)
+          && (prevStatusRef.current.get(q.id) === 'pending'
+            || Date.parse(q.answered_at as string) > seen))
+        .sort((a, b) => Date.parse(b.answered_at as string) - Date.parse(a.answered_at as string))
+      prevStatusRef.current = new Map(rows.map((q) => [q.id, q.status]))
+      if (candidates.length > 0) {
+        candidates.forEach((q) => notified.add(q.id))
         rememberNotified(notified)
-        if (!firstLoadRef.current) {
-          const body = toNotify[0].answer?.slice(0, 140) || 'O Muse respondeu sua pergunta.'
-          setToast('Resposta do Muse: ' + body)
-          window.setTimeout(() => setToast(null), 8000)
-          if (typeof Notification !== 'undefined' && Notification.permission === 'granted'
-              && document.visibilityState !== 'visible') {
-            try {
-              new Notification('Muse respondeu no Fynvault', { body, tag: 'ask-claude' })
-            } catch { /* toast + selo cobrem */ }
-          }
-        }
+        const body = candidates[0].answer?.slice(0, 140) || 'O Muse respondeu sua pergunta.'
+        showToast('Resposta do Muse: ' + body)
+        notifySystem(body)
       }
-      firstLoadRef.current = false
+      if (openRef.current) {
+        // Painel aberto: o usuário está vendo; limpa o selo sem apagar um
+        // aviso que ainda não foi detectado (markSeen só até a última resposta).
+        setUnseen(0)
+        if (answered.length > 0) {
+          markSeen(Math.max(...answered.map((q) => Date.parse(q.answered_at as string))))
+        }
+      } else {
+        setUnseen(fresh.length)
+      }
     } catch (e) {
       // Sem internet ou migration 0014 ainda não rodada: não trava o app.
       if (openRef.current) {
         setError(e instanceof Error ? e.message : 'Não consegui carregar as perguntas.')
       }
     }
-  }, [])
+  }, [notifySystem, showToast])
 
   // Selo de resposta nova, mesmo com o painel fechado (polling leve).
   useEffect(() => {
     void refresh()
     const t = setInterval(() => void refresh(), POLL_CLOSED_MS)
-    return () => clearInterval(t)
+    const onWake = () => { if (document.visibilityState === 'visible') void refresh() }
+    document.addEventListener('visibilitychange', onWake)
+    window.addEventListener('focus', onWake)
+    return () => {
+      clearInterval(t)
+      document.removeEventListener('visibilitychange', onWake)
+      window.removeEventListener('focus', onWake)
+    }
   }, [refresh])
 
   // Com o painel aberto, atualiza mais rápido para a resposta aparecer.
@@ -165,8 +199,9 @@ export function AskClaude() {
 
   const openPanel = () => {
     setOpen(true)
-    markSeen()
     setUnseen(0)
+    // Não marca como visto aqui: se a resposta acabou de chegar e o polling
+    // ainda não detectou, marcar agora apagaria o aviso. O refresh limpa.
   }
 
   const pickPhoto = async (file: File | undefined) => {
@@ -183,7 +218,9 @@ export function AskClaude() {
   const enableNotifications = async () => {
     if (typeof Notification === 'undefined') return
     try {
-      setNotifyPerm(await Notification.requestPermission())
+      const perm = await Notification.requestPermission()
+      setNotifyPerm(perm)
+      if (perm === 'granted') showToast('Notificações ativadas. Avisarei quando responder.')
     } catch { /* mantém toast + selo */ }
   }
 
@@ -193,6 +230,7 @@ export function AskClaude() {
     setError(null)
     try {
       const q = await askQuestion(text, photo)
+      prevStatusRef.current.set(q.id, q.status)
       setItems((prev) => [q, ...prev])
       setText('')
       setPhoto(null)
@@ -230,8 +268,12 @@ export function AskClaude() {
         {unseen > 0 && <span className="ask-claude-badge">{unseen}</span>}
       </button>
 
-      {toast && !open && (
-        <button type="button" className="ask-claude-toast" onClick={openPanel}>
+      {toast && (
+        <button
+          type="button"
+          className="ask-claude-toast"
+          onClick={() => { setToast(null); if (!open) openPanel() }}
+        >
           {toast}
         </button>
       )}
